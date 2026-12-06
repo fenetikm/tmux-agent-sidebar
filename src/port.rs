@@ -10,13 +10,15 @@ pub struct PaneProcessSnapshot {
     pub live_agent_panes: HashSet<String>,
 }
 
-fn run_command(cmd: &str, args: &[&str]) -> Option<String> {
-    let output = crate::which::command(cmd).args(args).output().ok()?;
-    if output.status.success() {
-        Some(String::from_utf8_lossy(&output.stdout).to_string())
-    } else {
-        None
-    }
+/// The `lsof -F` listing, regardless of exit status. `lsof` exits 1 when
+/// nothing is listening and on partial errors, but its stdout is still the
+/// valid listing; treating that as a failure would throw away the whole
+/// scan, including the `ps`-based liveness data that has nothing to do with
+/// ports. If `lsof` cannot run at all, no pane has ports.
+fn lsof_listing(output: std::io::Result<std::process::Output>) -> String {
+    output
+        .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+        .unwrap_or_default()
 }
 
 fn parse_pane_pids(sessions: &[SessionInfo]) -> HashMap<String, u32> {
@@ -159,7 +161,11 @@ pub(crate) fn scan_session_process_snapshot(
         }
     }
 
-    let lsof_output = run_command("lsof", &["-iTCP", "-sTCP:LISTEN", "-nP", "-F", "pn"])?;
+    let lsof_output = lsof_listing(
+        crate::which::command("lsof")
+            .args(["-iTCP", "-sTCP:LISTEN", "-nP", "-F", "pn"])
+            .output(),
+    );
     let listening = parse_lsof_listening_ports(&lsof_output);
 
     let mut ports_by_pane: HashMap<String, BTreeSet<u16>> = HashMap::new();
@@ -211,6 +217,33 @@ mod tests {
             parse_lsof_listening_ports(sample),
             vec![(123, 3000), (456, 5173)]
         );
+    }
+
+    fn output(code: i32, stdout: &str) -> std::process::Output {
+        use std::os::unix::process::ExitStatusExt;
+        std::process::Output {
+            status: std::process::ExitStatus::from_raw(code << 8),
+            stdout: stdout.as_bytes().to_vec(),
+            stderr: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn lsof_listing_keeps_output_from_a_non_zero_exit() {
+        // `lsof -F` exits 1 both when nothing is listening and on partial
+        // errors; its stdout is still the valid listing either way.
+        assert_eq!(lsof_listing(Ok(output(1, ""))), "");
+        assert_eq!(
+            lsof_listing(Ok(output(1, "p123\nn*:3000\n"))),
+            "p123\nn*:3000\n"
+        );
+        assert_eq!(lsof_listing(Ok(output(0, "p1\nn*:80\n"))), "p1\nn*:80\n");
+    }
+
+    #[test]
+    fn lsof_listing_is_empty_when_lsof_cannot_run() {
+        let err = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(lsof_listing(Err(err)), "");
     }
 
     #[test]

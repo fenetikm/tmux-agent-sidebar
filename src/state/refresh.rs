@@ -250,6 +250,10 @@ impl AppState {
         if !self.timers.port_scan_initialized
             || self.timers.last_port_refresh.elapsed() >= PORT_REFRESH_INTERVAL
         {
+            // Stamp before scanning so a failed scan also waits out the
+            // interval instead of retrying (and spawning) on every tick.
+            self.timers.port_scan_initialized = true;
+            self.timers.last_port_refresh = std::time::Instant::now();
             let scanned = crate::port::scan_session_process_snapshot(sessions, process_snapshot)?;
             let mut updates: Vec<(String, Vec<u16>, Option<String>)> = Vec::new();
             let mut dead_panes: Vec<String> = Vec::new();
@@ -280,8 +284,6 @@ impl AppState {
                 Self::clear_dead_agent_metadata(&pane_id);
                 self.clear_pane_state(&pane_id);
             }
-            self.timers.port_scan_initialized = true;
-            self.timers.last_port_refresh = std::time::Instant::now();
             return Some(scanned);
         }
 
@@ -511,6 +513,18 @@ mod tests {
     use crate::tmux::{
         AgentType, PaneInfo, PaneStatus, PermissionMode, SessionInfo, WindowInfo, WorktreeMetadata,
     };
+
+    #[test]
+    fn failed_port_scan_still_waits_out_the_refresh_interval() {
+        // No panes means the scan returns `None`. A failed scan must still
+        // stamp the timer; otherwise the next tick retries immediately and
+        // `ps`/`lsof` run every second instead of every 10s.
+        let mut state = AppState::new("%99".into());
+        let before = std::time::Instant::now();
+        assert!(state.refresh_port_data(&[], None).is_none());
+        assert!(state.timers.port_scan_initialized);
+        assert!(state.timers.last_port_refresh >= before);
+    }
 
     fn test_pane(id: &str) -> PaneInfo {
         PaneInfo {
