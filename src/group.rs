@@ -162,7 +162,9 @@ pub fn resolve_pane_git_info(path: &str) -> PaneGitInfo {
 /// Returns `(work_root, git_dir)`, both canonicalised where possible. A
 /// `.git` *file* is a `gitdir: <path>` pointer (linked worktree or
 /// submodule) resolved relative to the directory that contains it.
-fn discover_git_dir(path: &std::path::Path) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
+pub(crate) fn discover_git_dir(
+    path: &std::path::Path,
+) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
     for dir in path.ancestors() {
         let dot_git = dir.join(".git");
         let meta = match std::fs::symlink_metadata(&dot_git) {

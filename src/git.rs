@@ -295,9 +295,17 @@ pub fn run_git_capture(path: &str, args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// Resolve the top-level directory of the git repository containing `path`.
+/// Resolve the top-level directory of the git repository containing `path`,
+/// matching `git rev-parse --show-toplevel` (a linked worktree reports its
+/// own root). Read from disk rather than spawning `git`: the panel worker
+/// calls this every second in every sidebar, and a non-git path never hits
+/// its cache, so a fork here ran unbounded for as long as the sidebar did.
 pub fn repo_root(path: &str) -> Option<String> {
-    run_git(path, &["rev-parse", "--show-toplevel"])
+    if path.is_empty() {
+        return None;
+    }
+    crate::group::discover_git_dir(std::path::Path::new(path))
+        .map(|(work_root, _)| work_root.to_string_lossy().into_owned())
 }
 
 /// `true` when `<repo>/refs/heads/<branch>` exists, i.e. the branch name is
@@ -705,5 +713,72 @@ mod tests {
         );
         assert!(pr.is_none());
         assert_eq!(calls.get(), 1, "second call must hit the cached None");
+    }
+
+    // ─── fork-free repo_root tests ──────────────────────────────────
+    //
+    // The panel worker calls `repo_root` once a second per sidebar, so it
+    // must not spawn `git`. The fixtures are a bare `.git/HEAD`, which
+    // `git` itself refuses to treat as a repository: these pass only when
+    // the layout is read from disk.
+
+    fn fake_repo(root: &std::path::Path) {
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+
+    fn canon(p: &std::path::Path) -> String {
+        std::fs::canonicalize(p)
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    #[test]
+    fn repo_root_from_subdirectory_is_repo_top() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        fake_repo(&root);
+        let sub = root.join("src/deep");
+        std::fs::create_dir_all(&sub).unwrap();
+
+        assert_eq!(repo_root(sub.to_str().unwrap()), Some(canon(&root)));
+    }
+
+    #[test]
+    fn repo_root_of_linked_worktree_is_the_worktree() {
+        // `--show-toplevel` reports the worktree's own root, not the main
+        // checkout it shares objects with.
+        let tmp = tempfile::tempdir().unwrap();
+        let main = tmp.path().join("main");
+        let wt = tmp.path().join("wt");
+        fake_repo(&main);
+        let gitdir = main.join(".git/worktrees/wt");
+        std::fs::create_dir_all(&gitdir).unwrap();
+        std::fs::write(gitdir.join("HEAD"), "ref: refs/heads/wt\n").unwrap();
+        std::fs::write(gitdir.join("commondir"), "../..\n").unwrap();
+        std::fs::create_dir_all(&wt).unwrap();
+        std::fs::write(wt.join(".git"), format!("gitdir: {}\n", gitdir.display())).unwrap();
+
+        assert_eq!(repo_root(wt.to_str().unwrap()), Some(canon(&wt)));
+    }
+
+    #[test]
+    fn repo_root_non_repo_is_none() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("plain");
+        std::fs::create_dir_all(&dir).unwrap();
+
+        assert_eq!(repo_root(dir.to_str().unwrap()), None);
+    }
+
+    #[test]
+    fn repo_root_empty_or_missing_path_is_none() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(repo_root(""), None);
+        assert_eq!(
+            repo_root(tmp.path().join("gone/away").to_str().unwrap()),
+            None
+        );
     }
 }
