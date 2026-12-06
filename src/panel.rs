@@ -232,7 +232,7 @@ pub struct PanelData {
 /// Errors are returned as data rather than propagated: the panel keeps
 /// showing whatever it last had, with the error rendered beneath it.
 pub fn run_command(config: &PanelConfig, ctx: &PanelContext) -> PanelData {
-    let mut cmd = std::process::Command::new("sh");
+    let mut cmd = crate::which::command("sh");
     cmd.arg("-c")
         .arg(&config.command)
         .current_dir(&ctx.repo_path)

@@ -22,7 +22,7 @@ pub(crate) struct ProcessSnapshot {
 
 impl ProcessSnapshot {
     pub(crate) fn scan() -> Option<Self> {
-        let output = Command::new("ps")
+        let output = crate::which::command("ps")
             .args(["-eo", "pid=,ppid=,comm=,args="])
             .output()
             .ok()?;

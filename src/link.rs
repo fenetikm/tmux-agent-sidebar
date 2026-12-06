@@ -7,7 +7,7 @@
 //! platform opener.
 
 #[cfg(not(test))]
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// The command used to open a URL: the configured override when it is set to
 /// something non-blank, otherwise the platform default.
@@ -43,7 +43,7 @@ pub fn open(url: &str, configured: Option<&str>) -> Result<(), String> {
     #[cfg(not(test))]
     {
         let program = opener_command(configured);
-        Command::new(&program)
+        crate::which::command(&program)
             .arg(url)
             .stdin(Stdio::null())
             .stdout(Stdio::null())

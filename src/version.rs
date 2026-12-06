@@ -1,5 +1,4 @@
 use std::cmp::Ordering;
-use std::process::Command;
 
 use serde_json::Value;
 
@@ -26,7 +25,7 @@ pub fn fetch_update_notice() -> Option<UpdateNotice> {
 }
 
 fn fetch_latest_release_version() -> Option<String> {
-    let output = Command::new("curl")
+    let output = crate::which::command("curl")
         .args([
             "-fsSL",
             "--connect-timeout",

@@ -1,5 +1,4 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::process::Command;
 
 use crate::process::{ProcessSnapshot, command_basename};
 use crate::tmux::SessionInfo;
@@ -12,7 +11,7 @@ pub struct PaneProcessSnapshot {
 }
 
 fn run_command(cmd: &str, args: &[&str]) -> Option<String> {
-    let output = Command::new(cmd).args(args).output().ok()?;
+    let output = crate::which::command(cmd).args(args).output().ok()?;
     if output.status.success() {
         Some(String::from_utf8_lossy(&output.stdout).to_string())
     } else {

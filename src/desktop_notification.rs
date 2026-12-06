@@ -503,7 +503,7 @@ fn send_desktop_notification(
         match settings.backend {
             DesktopNotificationBackend::Osascript => {
                 let script = build_osascript_script(title, body, settings.sound.as_deref());
-                let mut command = Command::new("osascript");
+                let mut command = crate::which::command("osascript");
                 command
                     .args(["-e", &script])
                     .stdout(Stdio::null())
@@ -512,7 +512,7 @@ fn send_desktop_notification(
             }
             DesktopNotificationBackend::TerminalNotifier => {
                 let args = build_terminal_notifier_args(title, body, settings, targets);
-                let mut command = Command::new("terminal-notifier");
+                let mut command = crate::which::command("terminal-notifier");
                 command
                     .args(args)
                     .stdout(Stdio::null())
@@ -529,7 +529,7 @@ fn send_desktop_notification(
     #[cfg(target_os = "linux")]
     {
         let _ = (settings, targets);
-        let mut command = Command::new("notify-send");
+        let mut command = crate::which::command("notify-send");
         command
             .args([
                 "--app-name=tmux-agent-sidebar",
@@ -560,7 +560,7 @@ fn notification_backend_available(backend: DesktopNotificationBackend) -> bool {
     {
         match backend {
             DesktopNotificationBackend::Osascript => {
-                let mut command = Command::new("osascript");
+                let mut command = crate::which::command("osascript");
                 command
                     .args(["-e", "return 0"])
                     .stdout(Stdio::null())
@@ -573,7 +573,7 @@ fn notification_backend_available(backend: DesktopNotificationBackend) -> bool {
                 .is_ok()
             }
             DesktopNotificationBackend::TerminalNotifier => {
-                let mut command = Command::new("terminal-notifier");
+                let mut command = crate::which::command("terminal-notifier");
                 command
                     .arg("-help")
                     .stdout(Stdio::null())
@@ -591,7 +591,7 @@ fn notification_backend_available(backend: DesktopNotificationBackend) -> bool {
     #[cfg(target_os = "linux")]
     {
         let _ = backend;
-        let mut command = Command::new("notify-send");
+        let mut command = crate::which::command("notify-send");
         command
             .arg("--version")
             .stdout(Stdio::null())

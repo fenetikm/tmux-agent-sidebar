@@ -1,7 +1,5 @@
-use std::process::Command;
-
 pub fn run_tmux(args: &[&str]) -> Option<String> {
-    let output = Command::new("tmux").args(args).output().ok()?;
+    let output = crate::which::command("tmux").args(args).output().ok()?;
     if output.status.success() {
         Some(String::from_utf8_lossy(&output.stdout).to_string())
     } else {
@@ -13,7 +11,7 @@ pub fn run_tmux(args: &[&str]) -> Option<String> {
 /// Used by the spawn/remove flow so the UI can surface a meaningful error message
 /// instead of a silent fallthrough.
 pub fn run_tmux_capture(args: &[&str]) -> Result<String, String> {
-    let output = Command::new("tmux")
+    let output = crate::which::command("tmux")
         .args(args)
         .output()
         .map_err(|e| format!("failed to spawn tmux: {e}"))?;

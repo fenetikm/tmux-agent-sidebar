@@ -1,4 +1,3 @@
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 /// How long a PR lookup stays fresh before `PrCache` refetches it. PR numbers
@@ -84,7 +83,7 @@ pub fn fetch_git_data(path: &str) -> GitData {
 /// times out. Bounded by a 5s deadline so a hung `gh` cannot stall the git
 /// polling thread.
 pub fn fetch_pr_number(path: &str) -> Option<String> {
-    let mut cmd = Command::new("gh");
+    let mut cmd = crate::which::command("gh");
     cmd.env("GIT_OPTIONAL_LOCKS", "0")
         .args(["pr", "view", "--json", "number", "-q", ".number"])
         .current_dir(path);
@@ -261,7 +260,7 @@ fn normalize_git_path(path: &str) -> String {
 pub(crate) fn run_git(path: &str, args: &[&str]) -> Option<String> {
     let mut cmd_args = vec!["-C", path];
     cmd_args.extend_from_slice(args);
-    let output = Command::new("git")
+    let output = crate::which::command("git")
         .env("GIT_OPTIONAL_LOCKS", "0")
         .args(&cmd_args)
         .output()
@@ -279,7 +278,7 @@ pub(crate) fn run_git(path: &str, args: &[&str]) -> Option<String> {
 pub fn run_git_capture(path: &str, args: &[&str]) -> Result<String, String> {
     let mut cmd_args = vec!["-C", path];
     cmd_args.extend_from_slice(args);
-    let output = Command::new("git")
+    let output = crate::which::command("git")
         .env("GIT_OPTIONAL_LOCKS", "0")
         .args(&cmd_args)
         .output()

@@ -18,6 +18,7 @@ pub mod tmux;
 pub mod tool_name;
 pub mod ui;
 pub mod version;
+pub mod which;
 pub mod worktree;
 
 pub const SPINNER_ICON: &str = "●";
